@@ -163,7 +163,7 @@ Dropping every judgment-call row removes Fiction completely (recall 0) and
 leaves 169 books with no genre at all, so `allow_flagged = TRUE` is what the
 wave needs even though it scores worse on exact matching.
 
-**Consequence for the 2027-2028 wave.** Poetry, Science Fiction,
+**Consequence for the first label wave.** Poetry, Science Fiction,
 Detective/Mystery and Historical Fiction may be taken from shelves. Fiction may
 not be treated as a level alongside them, and Romance needs a second source or
 must leave the eight. That decision is due before 2026-12-31
@@ -220,7 +220,7 @@ source, and a changed instrument must be distinguishable from a changed
 reading. `writeDownloadSnapshot()` refuses to overwrite an existing date, and
 `readGutenbergRdf()` refuses to return a table with missing counts.
 
-The first snapshot is `2026-11-07`. It is a trial, not part of the 2027-2028
-wave window.
+The first snapshot is `2026-11-07`. It is a trial, not part of the first label
+wave's window.
 
 

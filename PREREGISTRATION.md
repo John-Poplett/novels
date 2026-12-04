@@ -1,12 +1,16 @@
-# Pre-registration: label wave 2027–2028
+# Pre-registration: the label wave
 
 **Status.** Written 2026-11-07, before any download series exists for the
 window it describes. The commit that adds this file is the registration. Any
 change made after the window opens is an amendment under section 11, dated and
-published, and the analysis is reported both ways.
+published, and the analysis is reported both ways. As registered, the window
+was 2027-01-01 to 2028-12-31; the amendment of 2026-12-04 (section 11) opens
+it after four pre-window windows instead, with the snapshot of 2027-03-07
+unless snapshots are missing, and by that of 2027-06-05 at the latest.
 
 The document is deliberately literal. "Wave" means a labelling run over a fixed
-calendar window; "added" means the date Project Gutenberg issued the ebook. No
+window of 25 grid snapshots; "added" means the date Project Gutenberg issued
+the ebook. No
 term here is a metaphor for something else.
 
 ---
@@ -37,8 +41,11 @@ section 11).
 **Success** is the downloads a book accumulates during the wave window,
 divided by Project Gutenberg's total downloads in the same months.
 
-- The window is **2027-01-01 to 2028-12-31**, 24 months, identical for every
-  book in the wave.
+- The window is **25 consecutive grid snapshots**, from the wave's first
+  snapshot S, identical for every book in the wave. S is the snapshot of
+  2027-03-07 unless pre-window snapshots are missing, and that of 2027-06-05
+  at the latest (amendment of 2026-12-04, section 11, points 2 and 3). As
+  registered, the window was 2027-01-01 to 2028-12-31, 24 months.
 - Per-month counts are obtained from the trailing 30-day counter by taking one
   snapshot every 30 days on a fixed grid anchored at the first snapshot
   (`2026-11-07`: `2026-12-07`, `2027-01-06`, `2027-02-05`, …), so consecutive
@@ -46,21 +53,25 @@ divided by Project Gutenberg's total downloads in the same months.
   deconvolution. A calendar rule cannot deliver this: the same day of each month
   is 28 days in February, which counts two days twice, and 31 days elsewhere,
   which leaves a one-day hole.
-- The window is measured by the snapshots dated inside it. On that grid there
-  are **25**, from `2027-01-06` to `2028-12-26`, whose windows cover 750 days
-  beginning `2026-12-07`. The effective period is therefore 750 days rather
-  than the 731 of the calendar window. It is identical for every book, and the
+- The window is measured by its 25 snapshots, from S to S plus 720 days,
+  whose windows cover **750 days** beginning on the date of the grid snapshot
+  before S: with no snapshot missing, `2027-03-07` to `2029-02-24`, beginning
+  `2027-02-05`. (As registered, the 25 snapshots dated inside the calendar
+  window, `2027-01-06` to `2028-12-26`, beginning `2026-12-07`: 750 days
+  rather than the 731 of the calendar window.) It is identical for every
+  book, and the
   divisor is summed over the same 25 snapshots, so the difference cancels in
   `share_per_million`; it is recorded here so that no later reader supposes
   731 days were measured.
 - The site total is read from the same source on the same days. The divisor is
   per million downloads, so the outcome is "share of platform attention", not a
   raw count.
-- This is **not** lifetime success. It is attention during two named years. The
+- This is **not** lifetime success. It is attention during the wave's 750
+  days. The
   documentation must say so wherever the label is used.
 
 The divisor exists because platform scale changes; without it, waves are not
-comparable and the 2027–2028 window would be a measurement of Gutenberg's
+comparable and the wave's window would be a measurement of Gutenberg's
 traffic growth rather than of books.
 
 ## 3. Population and eligibility
@@ -71,13 +82,15 @@ A book is eligible for the wave if **all** of the following hold at
 1. It is in the Project Gutenberg catalogue as `Type == "Text"` and
    `Language == "en"`.
 2. `date_added` (the catalogue's `Issued` date) is on or before 2026-12-31, so
-   that at least one month of its life on the platform precedes the window.
+   that at least 36 days of its life on the platform precede the wave's first
+   counted interval (amendment of 2026-12-04, section 11, point 6).
 3. It is assigned to at least one genre stratum by the subject-heading map
    (`inst/extdata/genre_subjects.csv`, the successor to the bookshelf
    allow-list, pinned by hash at freeze; section 11, 2026-11-20).
 4. It has extractable text.
 
-Books added during the window do not join it. They join the next wave. This is
+Books added after 2026-12-31 do not join it, including those added before the
+wave's first snapshot. They join the next wave. This is
 the cost of equal exposure and it is accepted.
 
 **Why the wave is not an intake year.** Books added in 2027 number roughly 430
@@ -119,7 +132,9 @@ every eligible book, which keeps exposure equal without shrinking the pool.
 
 ## 5. Label construction
 
-Fixed order of operations. No step may be reordered after the window opens.
+Fixed order of operations. No step may be reordered once the wave's first
+snapshot S is retrieved (amendment of 2026-12-04; as registered, after the
+window opens).
 
 1. Sum the counts of every snapshot dated inside the window — 25 of them on the
    anchored grid (section 2) — per book.
@@ -128,8 +143,14 @@ Fixed order of operations. No step may be reordered after the window opens.
 3. Within each stratum (section 11, 2026-11-20), compute the 20th and 80th
    percentiles of `share_per_million` across eligible books.
 4. **Noise separation.** The band must satisfy
-   `c_hi - c_lo >= 4 * sqrt(c_lo)` in downloads, where `c_lo` and `c_hi` are
-   the cuts expressed as counts. If it does not, widen the band symmetrically
+   `c_hi - c_lo >= 4 * sqrt(25) * s(c_lo / 25)` in downloads, where `c_lo` and
+   `c_hi` are the cuts expressed as 25-window counts and `s(m)` is the
+   within-book standard deviation of one window's count at mean level `m`,
+   measured on the pre-window snapshots as the amendment of 2026-12-04
+   (section 11, point 4(c)) specifies. As registered the rule was
+   `c_hi - c_lo >= 4 * sqrt(c_lo)`, which assumes Poisson counting and to
+   which the amended rule reduces when counts are Poisson. If it does not
+   hold, widen the band symmetrically
    (10th/90th, then 5th/95th) until it does, and report which percentile was
    used. This is a property of the counts, not of the outcome.
 5. **Class size.** Each stratum must yield at least 50 books per class. If it
@@ -247,8 +268,9 @@ contemporary YA. Any publication claim says so.
 population of section 3. That population already requires assignment to one of
 the eight content genres, so children's non-fiction, which carries the same
 subdivision, does not enter. The label uses
-the same window, the same 20th/80th band trim, the same `4 * sqrt(c_lo)`
-separation rule and the same author cap as section 5, applied within this pool.
+the same window, the same 20th/80th band trim, the same separation rule
+(section 5, step 4, as amended on 2026-12-04) and the same author cap as
+section 5, applied within this pool.
 Folds are author-grouped as in section 6. A pool that cannot yield 50 per class
 is reported and the track is dropped for that wave.
 
@@ -331,7 +353,7 @@ before any modelling. A wave that fails a gate is reported, not silently fixed.
 |---|---|
 | artefacts | report zero-download books, count under 5 and under 30, top-decile share, duplicate titles. No book with 0 downloads may enter the labelled set. |
 | stability | bootstrap over books, rule re-derived per resample: flip rate ≤ 2%. |
-| reliability | empirical month-to-month dispersion over the first 12 snapshots; if it exceeds Poisson, the band is widened under section 5 step 4 *before* labelling, and the change is recorded in the snapshot log. |
+| reliability | empirical month-to-month dispersion over the wave's first 12 snapshots, at the decile of `c_lo / 25`, reported against the pre-window `s(c_lo / 25)` of section 5, step 4. It no longer widens the band (amendment of 2026-12-04, point 8): the rule is fixed before the wave's first snapshot is retrieved. |
 | predictability | the bibliographic baseline AUC is reported whether or not H2 is supported. |
 | agreement | not available for this wave. No second source has sufficient coverage (Wikidata P2034 reaches 15.4% of the 2013 corpus; Open Library ratings reach 4.4% with at least five ratings). Reported as absent, not as passed. |
 
@@ -341,13 +363,185 @@ One primary endpoint (section 7). Every additional comparison — sensitivity
 windows, per-genre models, the author-productivity model, the registered
 text-minus-bibliographic difference, the comparisons with section 6's
 original baseline and with subject headings, the style-restricted model,
-the feature-family contest — is labelled
+the feature-family contest, the pre-window count analyses and the
+registered-window reading (amendment of 2026-12-04, points 4(d) and 9) — is
+labelled
 exploratory and reported without significance claims. The five audit gates are
 not hypotheses and are not corrected.
 
 ## 11. Deviations
 
 - Amendments are dated, appended to this file, and published with the analysis.
+- **2026-12-04 — the wave opens after four consecutive pre-window windows,
+  by the snapshot of 2027-06-05 at the latest.** Committed before the
+  snapshot of 2026-12-07 was retrieved and before `data-raw/december-test.R`
+  was run: no count from any snapshot later than 2026-11-07 had been seen
+  when this was adopted. The 2026-11-07 snapshot had been analysed (the
+  amendment of 2026-11-23, points 1(c) and 4), and it is the first window of
+  the lag profile below.
+  1. *Why.* The counter's floor was found on 2026-11-23, after registration.
+     It is either month-to-month noise, which the sum of 25 windows shrinks,
+     or a persistent property of each book, which summing adds up. The
+     registered window opens with the interval beginning 2026-12-07, when
+     only one window exists. Opening after four consecutive windows lets the
+     floor's persistence be read at lag 1 on three pairs instead of one, its
+     course over lags 1 to 3 be described, and the label's noise rule be set
+     from measured variation, before any window of the wave is counted.
+  2. *The wave is 25 consecutive grid snapshots.* Its first snapshot is S;
+     its 750 days begin on the date of the grid snapshot before S. Section 2
+     otherwise stands: the per-book sum, the site-total divisor, the anchored
+     grid. From S on, section 11's gap rule applies to the wave unchanged.
+  3. *When it opens: by missing data only.* S is the grid snapshot after the
+     first grid snapshot T, from 2027-02-05 on, at which all of these hold:
+     a. the four consecutive grid snapshots ending at T are present, each
+        taken on its grid date or as a late catch-up under section 4 (the
+        days a catch-up counts twice are reported with point 4's numbers);
+     b. those four snapshots agree, by SHA-256, across every copy held, at
+        00:00 UTC three days after T, in the locations OPERATIONS.md names
+        when this amendment is filed (the collector's, `ts-appliance`,
+        `gpu-box`, and the off-site copy in B2), with at least two locations
+        holding one; a mismatch counts as absence under (a); and
+     c. a qualifying catalogue (point 6) has been retrieved by T.
+     With no failures T is 2027-02-05, S is **2027-03-07** and the wave's last
+     snapshot is 2029-02-24. A missing or mismatched snapshot, or a late
+     catalogue, moves T to the next grid date at which (a) to (c) hold. If
+     none has by T = 2027-05-06: with a qualifying catalogue retrieved by
+     then, S is **2027-06-05** (last snapshot 2029-05-25) and point 4 uses
+     the good pre-S snapshots there are; without one, the wave does not
+     open and the registration is revised, as for a changed instrument.
+     Nothing else moves S: no condition depends on the value of any count,
+     correlation or label, or on any act of the analyst.
+  4. *Rules fixed now; their numbers come from the pre-S windows.* W is the
+     set of pre-S snapshots: the four ending at T, or at the 2027-05-06 cap
+     every good snapshot up to then. The estimation books are the books of
+     each set below issued at least 30 days before the first snapshot of W
+     and present in every snapshot of W (as `data-raw/december-test.R` sets
+     `issued_by`). Counts only; the live counter on the site is never
+     consulted. Each pair's Spearman correlation is computed as
+     `R/floorPersistence.R` does at `98ce453`; for the lag averages, books
+     are resampled with replacement from the books-by-W matrix, 1,000
+     resamples with seed 20261207, every pair's correlation recomputed and
+     averaged within each lag in each resample, and the 2.5th and 97.5th
+     percentiles are the interval. The December test runs `98ce453`
+     unchanged; the script for W extends it to this specification and is
+     committed before T. The numbers are filed by amendment between T and
+     the retrieval of S; the rules apply to the wave from this amendment's
+     commit whether or not that filing is on time.
+     a. *The lag profile.* The averaged correlation at each lag W allows,
+        with its interval, for the calibration books (English texts with no
+        downloads in 2018), for all eligible books and for the eligible
+        books in the bottom quintile of their mean count over W.
+     b. *The reading* is the calibration books' lag-1 average (three pairs
+        when S is 2027-03-07), on its point estimate, against the December
+        test's thresholds: below 0.3 noise, above 0.7 persistent, between
+        both. The thresholds are lag-1 quantities, so only lag 1 is read
+        against them. Longer lags are reported as description of whether
+        the floor decays; nothing follows from them.
+     c. *The noise rule replacing section 5, step 4* (the amendment of
+        2026-11-23, point 5): the band must satisfy
+        `c_hi - c_lo >= 4 * sqrt(25) * s(c_lo / 25)`, where `c_lo` and `c_hi`
+        are the cuts as 25-window counts and `s(m)` is the within-book
+        standard deviation of one window's count at mean level `m`. W's
+        windows are split in time: deciles of the eligible estimation books
+        are assigned on each book's mean over the earlier part, and `s` is
+        the pooled standard deviation over the later part, the square root
+        of the decile's mean within-book sample variance (unbiased for the
+        variance; with two windows, `sqrt(mean((x3 - x4)^2 / 2))`), read at
+        the decile containing `m` (the end decile if `m` lies outside the
+        range). With four windows the split is two and two; with three, one
+        and two; with two, both serve both and the regression to the mean
+        this invites is reported; with fewer, step 4 stays the registered
+        Poisson rule and that is reported as a deviation. It reduces to the
+        registered `4 * sqrt(c_lo)` when the counts are Poisson. It assumes a
+        book's deviations in different windows are independent; positive
+        serial correlation makes it too lax, and that is stated with it. It
+        is the rule for noise only: a persistent floor varies between books,
+        not within them, and no band width removes it (point 4(d)). The
+        widening sequence (10th/90th, then 5th/95th) is unchanged; a stratum
+        whose band still fails at 5th/95th is reported and not analysed
+        separately, as section 5, step 5 treats a small stratum.
+     d. *If the reading is persistent* (the December test's or (b)'s), the
+        label stands: subtracting a floor is forbidden (point 2 of the
+        amendment of 2026-11-23), and no band removes one. The paper then
+        states that the failure class may partly reflect which books the
+        counter's floor favours rather than readers' neglect, and that H2
+        can partly reflect text correlates of that. What point 4 of that
+        amendment calls reconsidering the label is fixed now as analyses
+        reported whatever the reading, exploratory, with no significance
+        claim:
+        i. *Download continuity:* on the labelled books of the Novels
+           stratum, in the section 6 folds, the cross-validated AUC of a
+           logistic regression of the label on `log1p` of each book's mean
+           count over the windows of W it was on the platform throughout,
+           beside the bibliographic baseline. This is readership and floor
+           together, not the floor alone.
+        ii. *The floor's reach into the wave:* the Spearman correlation and
+           the R² on the `log1p` scale between that pre-S mean and the
+           wave's `share_per_million`, on the calibration books and on the
+           bottom quintile of eligible Novels.
+        iii. *Traffic or readers:* the calibration books' lag-1 average beside
+           the bottom quintile's (the comparator at the same count level)
+           and all eligible books'. Books with no readers in 2018 persisting
+           as strongly as low-count books with readers is consistent with a
+           floor common to the counter; a correlation alone cannot rule out
+           readers gained since 2018.
+  5. *Snapshots before S are evidence, never outcome.* They set the numbers
+     of point 4 and nothing else. Their counts are published as point 3 of
+     the amendment of 2026-11-23 publishes its monitoring. They are never
+     summed into the label, never used as an outcome, and never paired with a
+     text or a feature; the only pairings with the wave's label are point
+     4(d)(i) and (ii), exploratory.
+  6. *Eligibility is unchanged:* `Issued` on or before 2026-12-31. In the
+     amendment of 2026-11-20, a qualifying catalogue is one regenerated on
+     or after 2026-12-31 and retrieved by T (point 3(c)), no longer by
+     2027-01-31; "before any window data are used" means before S is
+     retrieved; and its last sentence, that the start is revisited, is
+     replaced by point 3. Books issued in 2027 join a later wave, as the
+     registration always intended. This repairs a flaw: section 3 admits
+     books issued to 2026-12-31 "so that at least one month of its life on
+     the platform precedes the window", but the registered first interval
+     began 2026-12-07, so any book issued after 2026-12-07 had launch days
+     counted, and one issued after 2026-11-07 had less than a month before
+     it. Here every eligible book has at least 36 days on the platform
+     before the wave's first interval (2026-12-31 to 2027-02-05).
+  7. *Other amendments.* Point 3 of the amendment of 2026-11-23 reads "the
+     window" as the wave: its split-half reliability starts at S, and before
+     S the lag profile takes its place. Its points 4 and 5, due "before
+     2027-01-01", are met by point 4 here. The December test runs as
+     committed; its reading is reported as registered, and counts in 4(d).
+  8. *Sections edited in this commit.* The title and Status paragraph (the
+     wave, without years); section 2 (the window as point 2; "two named
+     years" becomes "the wave's 750 days"; the divisor paragraph's
+     "2027–2028 window"); section 3 (criterion 2's rationale as point 6;
+     "books added during the window"); section 5 (step 4 as point 4(c);
+     "after the window opens" means after S); section 5.6 (its
+     `4 * sqrt(c_lo)` is section 5, step 4 as amended); section 9 (the
+     reliability gate reports the wave's first 12 snapshots' dispersion at
+     the decile of `c_lo / 25` against `s(c_lo / 25)`, and no longer widens
+     the band); section 10 (adds point 4(d) and point 9 to the exploratory
+     comparisons); section 11 (the amendments of 2026-11-20 and 2026-11-23,
+     as points 6 and 7; the gap rule's "the next eligible window is
+     2030–2031" becomes "the next wave opens no earlier than 2030");
+     section 12 ("before the window opens" means before S); section 13 (the
+     2026-12-31 row fixes eligibility and freezes the registration's text,
+     and a row is added for point 4's numbers, filed before S is retrieved;
+     the timetable runs from S: the window closes with the wave's 25th
+     snapshot, S plus 720 days; the label is constructed within 36 days of
+     it and the results published within 95 days of it, the registered
+     intervals, so by 2029-08-28 at the latest; the 12-month sensitivity
+     analysis is the wave's first 12 snapshots).
+  9. *Reported both ways.* Section 11 requires the registered reading: the
+     registered window (snapshots 2027-01-06 to 2028-12-26) with the
+     registered rules, which are the Poisson criterion of section 5, step 4,
+     and the endpoint as amended on 2026-11-20 and 2026-11-23, on the same
+     eligible books. (The pre-2026-11-23 endpoint is reported as that
+     amendment already requires.) It is exploratory under section 10, and
+     where it disagrees with the wave, the wave decides. It is not an
+     independent check: it shares 20 to 23 of its 25 snapshots with the
+     wave, its first months are the evidence point 4 sets the wave's rules
+     on, and its first interval counts the launch days of every book issued
+     after 2026-12-07 (their number is reported). Section 11's gap rule
+     applies to it separately: a gap in it voids that reading, not the wave.
 - **2026-11-25 — the 2013 scrape was about 5 November 2012, not May.**
   A correction of a finding; no hypothesis, outcome, rule or analysis
   changes.
@@ -450,6 +644,9 @@ not hypotheses and are not corrected.
   The rule on a changed counter (this section) is edited to point to point 6.
   Section 5 is not yet edited; the amendment that follows the December test
   will edit it.
+
+  Points 3 to 5 are read as the amendment of 2026-12-04 states (point 7):
+  "the window" is the wave, and points 4 and 5 are met by its point 4.
 - **2026-11-23 — a feature-family contest is declared (exploratory).**
   1. *The question.* Which families of text features know something about
      the label beyond bibliographic information, and beyond one another. It
@@ -722,7 +919,8 @@ not hypotheses and are not corrected.
   nothing about the outcome. Mirrors are not used: on 2026-11-20 they served
   copies frozen weeks earlier. If no qualifying catalogue is retrieved by
   2027-01-31, the wave's start is revisited and amended before any window data
-  are used.
+  are used. (Amended 2026-12-04, point 6: the catalogue is retrieved by T,
+  before the window opens, and the start is set by that amendment's point 3.)
 - **2026-11-16 — late snapshots return to the grid instead of moving it.**
   Section 4 said the job "asks the series whether 30 days have elapsed", and
   the code measured those 30 days from the *latest* snapshot. One late run
@@ -757,7 +955,7 @@ not hypotheses and are not corrected.
   folds or the endpoint means the wave is reported **both** as registered and
   as amended.
 - A snapshot gap longer than one month inside the window invalidates the wave;
-  the next eligible window is 2030–2031.
+  the next wave opens no earlier than 2030.
 - If the counter's definition changes at source (for example, the 30-day window
   is replaced by a cumulative count), the wave is suspended and the registration
   is revised before restarting. A changed counter is a different instrument. A
@@ -767,8 +965,9 @@ not hypotheses and are not corrected.
 ## 12. Not covered by this registration
 
 These are real dependencies, and they must be resolved and recorded **before
-the window opens**. They are listed so that their absence cannot be discovered
-after the fact:
+the window opens** (by the amendment of 2026-12-04, before the wave's first
+snapshot S is retrieved). They are listed so that their absence cannot be
+discovered after the fact:
 
 1. **Genre assignment for books outside the 2013 corpus.** The allow-list
    exists; its calibration against the 754 known books must be filed before
@@ -825,16 +1024,23 @@ the track is secondary and the attributes change no primary label.
 | date | event |
 |---|---|
 | 2026-11-30 | instrumentation running; first snapshot taken (trial, not part of any window) |
-| 2026-12-31 | registration frozen; eligibility fixed from the catalogue of that date |
-| 2027-01-01 | window opens |
-| 2028-12-31 | window closes |
-| 2029-01-31 | last snapshot for the window retrieved; label constructed |
-| 2029-03-31 | audit run; models fitted; results published with this document |
+| 2026-12-04 | amendment: the window opens after four pre-window windows (section 11) |
+| 2026-12-31 | registration's text frozen; eligibility cut-off (`Issued` ≤ 2026-12-31), read from the first qualifying catalogue, retrieved by T |
+| T, 2027-02-05 at the earliest | fourth consecutive good pre-window snapshot; the window's first interval begins |
+| before S is retrieved | the numbers of the amendment of 2026-12-04, point 4, filed |
+| S, 2027-03-07 (2027-06-05 at the latest) | the wave's first snapshot |
+| S + 720 days, 2029-02-24 (2029-05-25 at the latest) | the wave's 25th snapshot; window closes |
+| within 36 days, by 2029-04-01 (2029-06-30) | label constructed |
+| within 95 days, by 2029-05-30 (2029-08-28) | audit run; models fitted; results published with this document |
+
+As registered: window 2027-01-01 to 2028-12-31, label by 2029-01-31, results
+by 2029-03-31.
 
 The first snapshot was taken **2026-11-07** (trial), ahead of the date below and
 not part of any window; the series then runs every 30 days from that anchor. It
 is stored as `data-raw/snapshots/2026-11-07/`.
 
-The 12-month window (2027 only) is reported as a pre-declared sensitivity
-analysis alongside the primary 24-month result. It is not a fallback: the
-primary result stands or falls on 24 months.
+The 12-month window (the wave's first 12 snapshots, 360 days) is reported as
+a pre-declared sensitivity analysis alongside the primary result over 25
+snapshots. It is not a fallback: the primary result stands or falls on the
+full window.

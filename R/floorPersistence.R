@@ -10,8 +10,9 @@ FLOOR_PERSISTENT_ABOVE <- 0.7
 #' Read a December-test correlation against the registered thresholds
 #'
 #' Below 0.3 the floor is mostly month-to-month noise; above 0.7 it is mostly
-#' a persistent property of each book (and the label is reconsidered by
-#' amendment before 2027-01-01); 0.3 to 0.7 inclusive, both.
+#' a persistent property of each book (what follows is fixed by the
+#' amendment of 2026-12-04, point 4(d)); 0.3 to 0.7 inclusive, both. The same
+#' thresholds read the lag-1 average over the pre-window windows (point 4(b)).
 #'
 #' @param rho Spearman correlations
 #' @returns a character vector: "noise", "both" or "persistent"; NA for NA
