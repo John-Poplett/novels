@@ -23,12 +23,12 @@
 #    logged. Each of the two options may be given once, because a move
 #    leaves nothing for a second destination.
 #
-# SRC and DEST are complete rsync locations, because each peer's key differs:
-# the Pi's key for gpu-box is rrsync-restricted to the snapshot directory
-# (DEST is "gpu-box:"), the Mac's is not (DEST is
-# "gpu-box:MachineLearning/novels/data-raw/snapshots/"). A SRC must name the
-# directory's contents -- a trailing "/", or "host:" for an rrsync-restricted
-# key -- or rsync nests a second snapshots/ inside this one.
+# SRC and DEST are complete rsync locations. Every collector's key is
+# rrsync-restricted to one directory (OPERATIONS.md, C9 and C10), so they are
+# "host:", relative to that directory, e.g. "gpu-box:" or "snap-pi:". A SRC
+# must name the directory's contents -- "host:" for an rrsync-restricted key,
+# or a trailing "/" on a full path -- or rsync nests a second snapshots/
+# inside this one.
 #
 # Every copy is append-only: --ignore-existing or --immutable, never --delete. Every step
 # runs even when an earlier one failed -- a failed pull must not stop the

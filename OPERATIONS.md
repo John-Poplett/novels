@@ -48,8 +48,8 @@ the collectors. Collectors never commit (AGENTS.md).
 | B4 | apt install on the Pi (needs sudo) | John | done 2026-11-18 |
 | B5–B8 | clone, packages from `renv.lock`, smoke test, rehearsal on the Pi | Claude | done 2026-11-19: 88 packages match `renv.lock`; smoke test green; rehearsal green (below) |
 | C9 | Pi → gpu-box ssh key, write-only via `rrsync` | Claude | done 2026-11-18 |
-| C10 | Mac → Pi ssh key and config | John | done 2026-11-19: unattended (`BatchMode`, no agent) ssh to the Pi and gpu-box both ok |
-| D11 | Mac: reset to `origin/dev`, new crontab line | John | done 2026-11-19 (Mac at `49c14e0`; crontab with `RSYNC=` and `--move-payloads-to`) |
+| C10 | Mac → Pi ssh key and config | John | 2026-11-19 used the Mac's passphrase-protected personal key, which works only while the login keychain is unlocked: 4 of 10 nights (2026-11-26 to 12-02 CT) failed every copy with `Permission denied (publickey)`, unalerted. Replaced 2026-12-03 by two passphrase-less, rrsync-restricted keys (below) |
+| D11 | Mac: reset to `origin/dev`, new crontab line | John | done 2026-11-19; crontab moved to the `snap-*` aliases 2026-12-03 (Mac at `2c21c5b`) |
 | D12 | Pi crontab | Claude | live 2026-11-19 (01:00 CT): copy to gpu-box, upload snapshots and payloads to B2 |
 | F1 | B2 bucket and bucket-scoped key | John | done 2026-11-19: bucket `gutenberg-download-counts`, Object Lock on; key `writeFiles,listFiles,readFiles` (no `deleteFiles`); the first key was pasted in chat and replaced |
 | F2 | rclone on the Pi, probe, first upload | Claude | done 2026-11-19 (below) |
@@ -186,17 +186,58 @@ nothing else.
    rsync -a --ignore-existing --dry-run -v data-raw/snapshots/ gpu-box:
    ssh -o BatchMode=yes gpu-box true   # "rrsync error: SSH_ORIGINAL_COMMAND does not run rsync"
    ```
-10. **[John]** On the Mac: the existing cron key (the one used for gpu-box)
-    into the Pi's `~/.ssh/authorized_keys`, and a `Host ts-appliance` block
-    (Tailscale name `appliance`, or LAN `192.168.2.10`). Test:
-    `ssh -o BatchMode=yes ts-appliance true`.
+10. **[John + Claude]** On the Mac, two keys used only by cron (2026-12-03;
+    the first version reused the Mac's passphrase-protected personal key,
+    so a night with the keychain locked, e.g. lid closed, failed every
+    copy):
+
+    ```bash
+    ssh-keygen -t ed25519 -N '' -C snapshot-collector@macbook -f ~/.ssh/snapshot_mac_ed25519
+    ssh-keygen -t ed25519 -N '' -C snapshot-payloads@macbook  -f ~/.ssh/snapshot_mac_payloads_ed25519
+    ```
+
+    Their public halves, restricted on the receiving side:
+
+    ```
+    # Pi ~/.ssh/authorized_keys
+    restrict,command="/usr/bin/rrsync -no-del -no-overwrite /home/john/MachineLearning/novels/data-raw/snapshots" ssh-ed25519 AAAA… snapshot-collector@macbook
+    restrict,command="/usr/bin/rrsync -wo -no-overwrite /home/john/MachineLearning/novels/data-raw/payloads" ssh-ed25519 AAAA… snapshot-payloads@macbook
+    # gpu-box ~/.ssh/authorized_keys
+    restrict,command="/usr/bin/rrsync -wo -no-del /home/john/MachineLearning/novels/data-raw/snapshots" ssh-ed25519 AAAA… snapshot-collector@macbook
+    ```
+
+    The snapshot key may pull and add snapshots on the Pi but neither delete
+    nor overwrite one, and only add them on gpu-box (its rrsync 3.2.8 has no
+    `-no-overwrite`; the script's `--ignore-existing` covers it). The
+    payload move needs `--remove-source-files`, which `-no-del` refuses, so
+    the payloads get their own write-only key without `-no-del`: the Pi's
+    `payloads/` is a holding area emptied into B2. Three aliases at the
+    **top** of the Mac's `~/.ssh/config` (ssh offers keys in config order,
+    and the restricted key must come before any `Host *` key):
+
+    ```
+    Host snap-pi
+        HostName <the Pi's name, as for ts-appliance>
+        User john
+        IdentityFile ~/.ssh/snapshot_mac_ed25519
+        IdentitiesOnly yes
+    # snap-pi-payloads: the same, with snapshot_mac_payloads_ed25519
+    # snap-gpu-box: the same HostName as gpu-box, with snapshot_mac_ed25519
+    ```
+
+    Test as cron runs, with no agent (`env -i HOME=$HOME PATH=/usr/bin:/bin`):
+    `ssh -o BatchMode=yes snap-pi 'ls /'` must answer `rrsync error:
+    SSH_ORIGINAL_COMMAND does not run rsync`, which proves the restricted key
+    was used. Not `true`: rrsync 3.5 lets that one command through as a
+    connectivity probe, so it succeeds either way. Then a `--dry-run` of each
+    of the script's four transfers.
 
 ## D. Cron
 
 11. **[John]** Mac: `git fetch --prune && git reset --hard origin/dev`, then
 
     ```
-    0 22 * * * RSYNC=/opt/homebrew/bin/rsync /Users/john/MachineLearning/novels/data-raw/collect-snapshot.sh --pull-from ts-appliance:MachineLearning/novels/data-raw/snapshots/ --copy-to gpu-box:MachineLearning/novels/data-raw/snapshots/ --copy-to ts-appliance:MachineLearning/novels/data-raw/snapshots/ --move-payloads-to ts-appliance:MachineLearning/novels/data-raw/payloads/ >> /Users/john/Library/Logs/novels-snapshot.log 2>&1
+    0 22 * * * RSYNC=/opt/homebrew/bin/rsync /Users/john/MachineLearning/novels/data-raw/collect-snapshot.sh --pull-from snap-pi: --copy-to snap-gpu-box: --copy-to snap-pi: --move-payloads-to snap-pi-payloads: >> /Users/john/Library/Logs/novels-snapshot.log 2>&1
     ```
 
 12. **[Claude]** Pi:
@@ -205,10 +246,9 @@ nothing else.
     0 1 * * * TMPDIR=/home/john/.cache/novels-tmp RCLONE=/home/john/.local/bin/rclone /home/john/MachineLearning/novels/data-raw/collect-snapshot.sh --copy-to gpu-box: --offsite b2snap:gutenberg-download-counts/snapshots/ --offsite-payloads b2snap:gutenberg-download-counts/raw/ >> /home/john/.local/state/novels-snapshot.log 2>&1
     ```
 
-Each location is a complete rsync path, because the keys differ: the Pi's
-key for gpu-box is rrsync-restricted to the snapshot directory (`gpu-box:`),
-the Mac's is not. A pull source must end in `/` (or be `host:` for an
-rrsync key), or rsync nests a second `snapshots/`. The script sets
+Every cron key is rrsync-restricted to one directory, so each location is
+just `host:`, relative to that directory (C9, C10). A pull source that is a
+full path must end in `/`, or rsync nests a second `snapshots/`. The script sets
 `TZ=UTC` for R, appends `/usr/local/bin` and `/opt/homebrew/bin` to cron's
 `PATH` (appended, so on the Mac cron would still find Apple's
 `/usr/bin/rsync` first: hence `RSYNC=` naming Homebrew's 3.5.2, tested
@@ -435,3 +475,9 @@ If the Mac collects but its copy to the Pi fails while the Pi is up, both
 take a snapshot of the same date, three hours apart, and each keeps its
 own. Rare; the `collector:` line and the hash comparison make it visible. A
 nightly comparison can be added if it ever happens.
+
+The alert reads only the Pi's log, so a failing Mac is invisible to it:
+from 2026-11-26 to 12-02 the Mac failed every copy on 4 of 10 nights and
+no issue was opened (C10). Until the Mac's results reach the check, read
+`grep "done, status" ~/Library/Logs/novels-snapshot.log | tail` on the Mac
+before each grid date.
