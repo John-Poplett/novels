@@ -14,14 +14,33 @@ library(tarchetypes)
 # producing a different dataset.
 if (file.exists(".env")) readRenviron(".env")
 
-# Set target options:
+# Parallelism is opt-in per machine: NOVELS_WORKERS in .env (see
+# .env.example). Unset or 1 keeps the serial build. Each worker is a full R
+# session holding its share of the corpus -- 12 workers peaked at ~14 GB on
+# gpu-box (bench/README.md) -- so size it to RAM, not to cores.
+novels_workers <- Sys.getenv("NOVELS_WORKERS", "1")
+if (!grepl("^[1-9][0-9]*$", novels_workers)) {
+  stop("NOVELS_WORKERS must be a positive integer, got '", novels_workers,
+       "'. Fix or remove it in .env (unset means a serial build).",
+       call. = FALSE)
+}
+novels_workers <- as.integer(novels_workers)
+
+# Set target options. "targets" is listed because R/ (loaded by tar_source()
+# below, not as a package) calls tar_assert_true() unqualified: the main
+# session has it attached, but crew workers attach only these packages.
 tar_option_set(
   tidy_eval = FALSE,
-  packages = c("dplyr", "readr", "tibble", "stringi",
+  # qs (stored with qs2) instead of the default rds: a from-scratch build
+  # with 12 workers took 3:02 against 3:50 (bench/README.md).
+  format = "qs",
+  packages = c("targets", "dplyr", "readr", "tibble", "stringi",
   "stringr", "purrr", "tidyr", "gutenbergr", "archive",
-  "text2vec", "glmnet", "pROC", "tm")
-  # format = "qs", # Optionally set the default storage format. qs is fast.
- )
+  "text2vec", "glmnet", "pROC", "tm"),
+  controller = if (novels_workers > 1L) {
+    crew::crew_controller_local(workers = novels_workers)
+  }
+)
 
 # Alpha values to sweep for the glmnet elastic net mixing parameter.
 # 0 = pure ridge, 1 = pure lasso.

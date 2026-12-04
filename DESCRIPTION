@@ -35,7 +35,9 @@ Suggests:
     testthat (>= 2.1.0)
 Config/roxygen2/version: 8.1.1
 Config/Needs/dev:
+    crew,
     devtools,
+    qs2,
     roxygen2,
     renv,
     tarchetypes

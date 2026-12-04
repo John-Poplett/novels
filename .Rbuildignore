@@ -40,3 +40,4 @@
 ^\.posit/assistant$
 ^OPERATIONS\.md$
 ^review$
+^bench$

@@ -268,7 +268,8 @@ Deliberately, on a `chore/` branch, one batch at a time:
    plain `tar_make()` replays the cached results and compares them with
    themselves (it did, on the first batch). Invalidate first:
    `targets::tar_invalidate(tidyselect::everything()); targets::tar_make()`,
-   about 13 minutes on gpu-box (2026-11-20), then confirm `cv_summary`'s
+   about 13 minutes on gpu-box serially (2026-11-20) or about 3 with
+   `NOVELS_WORKERS=12` in `.env` (2026-12-03, `bench/README.md`), then confirm `cv_summary`'s
    `tar_meta()` time is today's. A result that moves is a
    finding, not noise: record it in CHANGELOG.md, do not lock it in silently.
 4. **`make lock`** and review the diff: only the intended packages and their
