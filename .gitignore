@@ -36,3 +36,7 @@ tests/testthat/_problems/
 data-raw/payloads/
 data-raw/refetch/
 data-raw/wayback/
+
+# SPGC 2018 metadata (Zenodo 2422561): input to the December test and floor
+# calibration; its licence is unchecked, so it is not committed
+data-raw/SPGC-metadata-*.csv
