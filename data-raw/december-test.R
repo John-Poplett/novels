@@ -100,7 +100,11 @@ provenance <- c(
   paste0("catalogue_sha256: ", catalogue_sha256),
   paste0("eligible: issued by ", issued_by, ", a genre stratum; text not checked"),
   paste0("reading (registered, calibration books' point estimate): ",
-         calibration$reading, " (Spearman ", round(calibration$spearman, 3), ")")
+         calibration$reading, " (Spearman ", round(calibration$spearman, 3), ")"),
+  paste0("note: bottom_quintile is selected on the ", first_date, " count, which ",
+         "narrows its range and regresses it to the mean, so its correlation ",
+         "reads low by design. It is reported, not read against the thresholds; ",
+         "its 'reading' column is mechanical.")
 )
 cat(provenance, sep = "\n")
 cat("\n")
