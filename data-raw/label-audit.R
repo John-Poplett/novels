@@ -106,28 +106,9 @@ auditArtefacts <- function(downloads, text_chars = NULL, gutenberg_id = NULL,
 
 # --------------------------------------------------------- 2. stability ------
 
-# Does the label survive replacing the corpus with a resample of itself? The
-# rule is re-derived on each resample, because a fixed threshold applied to a
-# different corpus is not the same rule. `rule` takes the count vector and
-# returns 0/1, so the median split and any quantile trim can both be audited.
-auditStability <- function(downloads, rule, reps = 200L, seed = 1L) {
-  base <- rule(downloads)
-  set.seed(seed)
-  flips <- vapply(seq_len(reps), function(i) {
-    idx <- sample.int(length(downloads), replace = TRUE)
-    # Compared book by book, not position by position: `idx` is the book
-    # identity, so the resampled label for book `idx[j]` is compared with that
-    # book's original label.
-    mean(rule(downloads[idx]) != base[idx], na.rm = TRUE)
-  }, numeric(1))
-  list(
-    base_success_rate = mean(base == 1),
-    mean_flip = mean(flips),
-    sd_flip = stats::sd(flips),
-    p95_flip = stats::quantile(flips, 0.95, names = FALSE),
-    reps = reps
-  )
-}
+# auditStability() is the package's (R/labelStability.R), loaded above. Its
+# flip rate, the one section 9 holds to 2%, counts reversed classes; moves
+# between a class and the band are reported beside it (review/005, F9.4).
 
 # ------------------------------------------------------- 3. reliability ------
 
@@ -267,6 +248,8 @@ main <- function(use_text = FALSE, out_path = NULL) {
   cat(sprintf("books relabelled: mean %.2f%%  sd %.2f  p95 %.2f  (%d resamples)\n",
               100 * stab$mean_flip, 100 * stab$sd_flip, 100 * stab$p95_flip,
               stab$reps))
+  cat(sprintf("moved to or from the band: mean %.2f%%  (none: a median split has no band)\n",
+              100 * stab$mean_move))
   cat(sprintf("median is %.1f with %d tie(s), so the rule itself is unambiguous\n",
               art$median, art$ties_at_median))
 

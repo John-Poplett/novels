@@ -1,0 +1,128 @@
+#' How labels change between two labellings of the same books
+#'
+#' A label rule with a band (section 5, step 7 of PREREGISTRATION.md) has
+#' three outcomes: failure (0), success (1) and unlabelled (`NA`), so a book
+#' can change in two ways, measured separately:
+#'
+#' * `labelSwapRate()`: the share of the books labelled in both whose class
+#'   is reversed. This is the flip rate the stability gate (section 9) holds
+#'   to 2%, the rate the 2% was set on: with a median split, which has no
+#'   band, it is the only way a label can change.
+#' * `labelMoveRate()`: the share of the books labelled in at least one
+#'   whose label is in one and the band in the other. Reported beside the
+#'   gate, with no pass mark. A book in the band both times is not a
+#'   decision the rule made twice, so it is in neither denominator.
+#'
+#' Before review/005 (F9.4) the audit reported only swaps and dropped every
+#' pair with an `NA` without saying so, so moves into and out of the band
+#' were invisible. On the 2013 counts with a 20th/80th band, swaps are 0% and
+#' moves about 7% (2026-12-06).
+#'
+#' @param base,resampled labels of the same books in the same order: 0, 1 or
+#'   `NA`
+#' @returns a single number in \[0, 1\], or `NA` when its denominator is
+#'   empty
+#' @name labelChangeRates
+#' @noRd
+NULL
+
+#' @rdname labelChangeRates
+#' @noRd
+labelSwapRate <- function(base, resampled) {
+  checkLabelPair(base, resampled)
+  both <- !is.na(base) & !is.na(resampled)
+  if (!any(both)) {
+    return(NA_real_)
+  }
+  mean(base[both] != resampled[both])
+}
+
+#' @rdname labelChangeRates
+#' @noRd
+labelMoveRate <- function(base, resampled) {
+  checkLabelPair(base, resampled)
+  either <- !(is.na(base) & is.na(resampled))
+  if (!any(either)) {
+    return(NA_real_)
+  }
+  mean(xor(is.na(base), is.na(resampled))[either])
+}
+
+#' Stability of a label rule under resampling the corpus
+#'
+#' The label audit's second test (section 9's stability gate): draw the
+#' corpus with replacement, re-derive the rule on the draw (a fixed threshold
+#' applied to a different corpus is not the same rule), and compare each
+#' drawn book's label with its label on the full corpus. Books are compared
+#' by identity, not position: the resampled label for book `idx[j]` is
+#' compared with that book's base label.
+#'
+#' @param downloads the counts the rule is applied to, numeric, no `NA`
+#' @param rule a function of the count vector returning one label per count:
+#'   0, 1 or `NA` (the band)
+#' @param reps number of resamples
+#' @param seed seed for the resamples
+#' @returns a list: `base_success_rate` (share of the labelled books that are
+#'   successes), `base_band_share` (share of all books in the band); the
+#'   mean, SD and 95th percentile over resamples of the swap rate
+#'   (`*_flip`, the gate's number) and of the move rate (`*_move`); and
+#'   `reps`. A resample whose denominator is empty is left out of that
+#'   rate's summaries.
+#' @noRd
+auditStability <- function(downloads, rule, reps = 200L, seed = 1L) {
+  if (!is.numeric(downloads) || anyNA(downloads) || length(downloads) == 0) {
+    stop("downloads must be a non-empty numeric vector without NA.",
+         call. = FALSE)
+  }
+  if (!is.function(rule)) {
+    stop("rule must be a function of the count vector returning 0, 1 or NA.",
+         call. = FALSE)
+  }
+  base <- rule(downloads)
+  checkLabels(base, "rule(downloads)", length(downloads))
+  if (all(is.na(base))) {
+    stop("the rule labels no book: every count fell in its band.",
+         call. = FALSE)
+  }
+  set.seed(seed)
+  rates <- vapply(seq_len(reps), function(i) {
+    idx <- sample.int(length(downloads), replace = TRUE)
+    drawn <- rule(downloads[idx])
+    checkLabels(drawn, "rule() on a resample", length(idx))
+    c(flip = labelSwapRate(base[idx], drawn),
+      move = labelMoveRate(base[idx], drawn))
+  }, numeric(2))
+  summarise <- function(x) {
+    c(mean = mean(x, na.rm = TRUE), sd = stats::sd(x, na.rm = TRUE),
+      p95 = stats::quantile(x, 0.95, names = FALSE, na.rm = TRUE))
+  }
+  flip <- summarise(rates["flip", ])
+  move <- summarise(rates["move", ])
+  list(
+    base_success_rate = mean(base == 1, na.rm = TRUE),
+    base_band_share = mean(is.na(base)),
+    mean_flip = flip[["mean"]], sd_flip = flip[["sd"]], p95_flip = flip[["p95"]],
+    mean_move = move[["mean"]], sd_move = move[["sd"]], p95_move = move[["p95"]],
+    reps = reps
+  )
+}
+
+checkLabelPair <- function(base, resampled) {
+  checkLabels(base, "base")
+  checkLabels(resampled, "resampled")
+  if (length(base) != length(resampled)) {
+    stop("base and resampled must label the same books: lengths ",
+         length(base), " and ", length(resampled), ".", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+checkLabels <- function(x, what, n = length(x)) {
+  ok <- (is.numeric(x) || is.logical(x)) && length(x) == n &&
+    all(x[!is.na(x)] %in% c(0, 1))
+  if (!ok) {
+    stop(what, " must be ", n, " labels, each 0, 1 or NA. Check the rule ",
+         "returns one label per count.", call. = FALSE)
+  }
+  invisible(x)
+}
