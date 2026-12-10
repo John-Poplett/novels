@@ -107,8 +107,9 @@ auditArtefacts <- function(downloads, text_chars = NULL, gutenberg_id = NULL,
 # --------------------------------------------------------- 2. stability ------
 
 # auditStability() is the package's (R/labelStability.R), loaded above. Its
-# flip rate, the one section 9 holds to 2%, counts reversed classes; moves
-# between a class and the band are reported beside it (review/005, F9.4).
+# flip rate counts reversed classes; moves between a class and the band are
+# reported beside it (review/005, F9.4), with the resamples that labelled
+# nothing (review/006, F3).
 
 # ------------------------------------------------------- 3. reliability ------
 
@@ -248,8 +249,10 @@ main <- function(use_text = FALSE, out_path = NULL) {
   cat(sprintf("books relabelled: mean %.2f%%  sd %.2f  p95 %.2f  (%d resamples)\n",
               100 * stab$mean_flip, 100 * stab$sd_flip, 100 * stab$p95_flip,
               stab$reps))
-  cat(sprintf("moved to or from the band: mean %.2f%%  (none: a median split has no band)\n",
-              100 * stab$mean_move))
+  cat(sprintf("moved to or from the band: mean %.2f%%  sd %.2f  p95 %.2f  (a median split has no band)\n",
+              100 * stab$mean_move, 100 * stab$sd_move, 100 * stab$p95_move))
+  cat(sprintf("in the band: %.2f%% of books   resamples labelling nothing: %d of %d\n",
+              100 * stab$base_band_share, stab$n_empty_flip, stab$reps))
   cat(sprintf("median is %.1f with %d tie(s), so the rule itself is unambiguous\n",
               art$median, art$ties_at_median))
 
@@ -334,8 +337,15 @@ main <- function(use_text = FALSE, out_path = NULL) {
     summary <- dplyr::bind_rows(
       tibble::tibble(test = "artefacts", metric = names(art),
                      value = as.numeric(unlist(art))),
-      tibble::tibble(test = "stability", metric = c("mean_flip", "sd_flip", "p95_flip"),
-                     value = c(stab$mean_flip, stab$sd_flip, stab$p95_flip)),
+      tibble::tibble(test = "stability",
+                     metric = c("mean_flip", "sd_flip", "p95_flip",
+                                "mean_move", "sd_move", "p95_move",
+                                "base_band_share", "n_empty_flip", "n_empty_move",
+                                "reps"),
+                     value = as.numeric(unlist(stab[c("mean_flip", "sd_flip", "p95_flip",
+                                "mean_move", "sd_move", "p95_move",
+                                "base_band_share", "n_empty_flip", "n_empty_move",
+                                "reps")]))),
       tibble::tibble(test = "predictability",
                      metric = c("bibliographic_auc", "author_auc", "increment"),
                      value = c(biblio$mean, author$mean, author$mean - biblio$mean))

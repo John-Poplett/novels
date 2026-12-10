@@ -63,13 +63,16 @@ labelMoveRate <- function(base, resampled) {
 #' @param reps number of resamples
 #' @param seed seed for the resamples
 #' @returns a list: `base_success_rate` (share of the labelled books that are
-#'   successes), `base_band_share` (share of all books in the band); the
-#'   mean, SD and 95th percentile over resamples of the swap rate
-#'   (`*_flip`, the gate's number) and of the move rate (`*_move`); and
-#'   `reps`. A resample whose denominator is empty is left out of that
-#'   rate's summaries.
+#'   successes), `base_band_share` (share of all books in the band, on the
+#'   full set); the mean, SD and 95th percentile over resamples of the swap
+#'   rate (`*_flip`) and of the move rate (`*_move`); `n_empty_flip` and
+#'   `n_empty_move`, the resamples whose denominator was empty (for the swap
+#'   rate, a resample labelling no book that the full set labels); and
+#'   `reps`. The summaries are over the other resamples, so a caller must
+#'   read the counts first: a rule that collapses on most resamples would
+#'   otherwise report a swap rate of 0 (review/006, F3).
 #' @noRd
-auditStability <- function(downloads, rule, reps = 200L, seed = 1L) {
+auditStability <- function(downloads, rule, reps = 1000L, seed = 1L) {
   if (!is.numeric(downloads) || anyNA(downloads) || length(downloads) == 0) {
     stop("downloads must be a non-empty numeric vector without NA.",
          call. = FALSE)
@@ -103,8 +106,59 @@ auditStability <- function(downloads, rule, reps = 200L, seed = 1L) {
     base_band_share = mean(is.na(base)),
     mean_flip = flip[["mean"]], sd_flip = flip[["sd"]], p95_flip = flip[["p95"]],
     mean_move = move[["mean"]], sd_move = move[["sd"]], p95_move = move[["p95"]],
+    n_empty_flip = sum(is.na(rates["flip", ])),
+    n_empty_move = sum(is.na(rates["move", ])),
     reps = reps
   )
+}
+
+#' A percentile band rule, as section 5 of PREREGISTRATION.md cuts it
+#'
+#' Cuts at the `lower` and `upper` percentiles of the counts, by R's default
+#' estimator (`stats::quantile()`, type 7). A count at or below the lower cut
+#' is a failure (0), at or above the upper cut a success (1), and anything
+#' between is the unlabelled band (`NA`): the cuts themselves are labelled.
+#'
+#' @param lower,upper the percentiles, as proportions, `0 < lower < upper < 1`
+#' @returns a function of a numeric count vector returning 0, 1 or `NA` per
+#'   count
+#' @noRd
+bandRule <- function(lower, upper) {
+  if (!is.numeric(lower) || !is.numeric(upper) || length(lower) != 1 ||
+      length(upper) != 1 || !(0 < lower && lower < upper && upper < 1)) {
+    stop("lower and upper must be single proportions with ",
+         "0 < lower < upper < 1, e.g. 0.2 and 0.8.", call. = FALSE)
+  }
+  function(x) {
+    q <- stats::quantile(x, c(lower, upper), names = FALSE, type = 7)
+    ifelse(x <= q[1], 0L, ifelse(x >= q[2], 1L, NA_integer_))
+  }
+}
+
+#' The move rate a band rule shows on untied counts
+#'
+#' Without ties, [bandRule()] depends on the counts only through their
+#' ranks, so its bootstrap move rate is a function of the number of books
+#' and the percentiles alone: running it on `1:n` gives the rate any untied
+#' stratum of that size would show. It reads no data, so it can be fixed
+#' before any count exists, and set beside a stratum's own move rate:
+#' above it, ties or a wobbling band width unsettle the label more than
+#' resampling alone (review/006, F4). On 756 books, 5.5% at the 20th/80th
+#' percentiles and 8.2% at the 10th/90th; on 5,000, 2.2% and 3.3%.
+#'
+#' @param n number of books
+#' @inheritParams bandRule
+#' @param reps,seed as [auditStability()]
+#' @returns a list: the reference `mean_move` and `p95_move`
+#' @noRd
+referenceMoveRate <- function(n, lower, upper, reps = 1000L, seed = 1L) {
+  if (!is.numeric(n) || length(n) != 1 || n < 2 || n != round(n)) {
+    stop("n must be a single whole number of books, at least 2.",
+         call. = FALSE)
+  }
+  got <- auditStability(as.numeric(seq_len(n)), bandRule(lower, upper),
+                        reps = reps, seed = seed)
+  list(mean_move = got$mean_move, p95_move = got$p95_move)
 }
 
 checkLabelPair <- function(base, resampled) {
