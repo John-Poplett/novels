@@ -59,7 +59,9 @@ labelMoveRate <- function(base, resampled) {
 #'
 #' @param downloads the counts the rule is applied to, numeric, no `NA`
 #' @param rule a function of the count vector returning one label per count:
-#'   0, 1 or `NA` (the band)
+#'   0, 1 or `NA` (the band). It may attach two attributes, as [bandRule()]
+#'   does: `band`, a name for the band width it chose (`"20/80"`, or
+#'   `"none"` when it labels nothing), and `cuts`, the two cut values.
 #' @param reps number of resamples
 #' @param seed seed for the resamples
 #' @returns a list: `base_success_rate` (share of the labelled books that are
@@ -68,9 +70,24 @@ labelMoveRate <- function(base, resampled) {
 #'   rate (`*_flip`) and of the move rate (`*_move`); `n_empty_flip` and
 #'   `n_empty_move`, the resamples whose denominator was empty (for the swap
 #'   rate, a resample labelling no book that the full set labels); and
-#'   `reps`. The summaries are over the other resamples, so a caller must
-#'   read the counts first: a rule that collapses on most resamples would
-#'   otherwise report a swap rate of 0 (review/006, F3).
+#'   `reps`. **The mean, SD and 95th percentile are over the non-empty
+#'   resamples only**, so a caller must read the counts first: a rule that
+#'   collapses on most resamples would otherwise report a swap rate of 0
+#'   (review/006, F3 and G3).
+#'
+#'   When the rule reports its band width, also: `base_band`, the width
+#'   chosen on the full set; `band_shares`, the share of resamples choosing
+#'   each width; and `mean_move_same_width` with `n_same_width`, the move
+#'   rate over the resamples that chose the full set's width, which is what
+#'   [referenceMoveRate()] at that width is the yardstick for (review/006,
+#'   G2). Otherwise these are `NA`. When it reports its cuts, `base_at_cut`
+#'   is the number of books whose count equals a cut on the full set: the
+#'   books whose label depends on the cuts being inclusive (G5). It can be
+#'   above 0 without ties: when `(n - 1) * p` is a whole number, type 7 puts
+#'   the cut on a count, one book's. `base_tied_at_cut` counts only the
+#'   books on a **tied** cut, one that two or more books sit on: those are
+#'   the blocks the inclusive convention moves together, and the case in
+#'   which the amendment reports a stratum both ways.
 #' @noRd
 auditStability <- function(downloads, rule, reps = 1000L, seed = 1L) {
   if (!is.numeric(downloads) || anyNA(downloads) || length(downloads) == 0) {
@@ -87,14 +104,25 @@ auditStability <- function(downloads, rule, reps = 1000L, seed = 1L) {
     stop("the rule labels no book: every count fell in its band.",
          call. = FALSE)
   }
+  bandOf <- function(labels) {
+    band <- attr(labels, "band")
+    if (is.null(band)) NA_character_ else as.character(band)
+  }
   set.seed(seed)
-  rates <- vapply(seq_len(reps), function(i) {
+  draws <- lapply(seq_len(reps), function(i) {
     idx <- sample.int(length(downloads), replace = TRUE)
     drawn <- rule(downloads[idx])
     checkLabels(drawn, "rule() on a resample", length(idx))
-    c(flip = labelSwapRate(base[idx], drawn),
-      move = labelMoveRate(base[idx], drawn))
-  }, numeric(2))
+    list(flip = labelSwapRate(base[idx], drawn),
+         move = labelMoveRate(base[idx], drawn),
+         band = bandOf(drawn))
+  })
+  rates <- rbind(flip = vapply(draws, `[[`, numeric(1), "flip"),
+                 move = vapply(draws, `[[`, numeric(1), "move"))
+  bands <- vapply(draws, `[[`, character(1), "band")
+  base_band <- bandOf(base)
+  same <- !is.na(bands) & !is.na(base_band) & bands == base_band
+  cuts <- attr(base, "cuts")
   summarise <- function(x) {
     c(mean = mean(x, na.rm = TRUE), sd = stats::sd(x, na.rm = TRUE),
       p95 = stats::quantile(x, 0.95, names = FALSE, na.rm = TRUE))
@@ -108,6 +136,15 @@ auditStability <- function(downloads, rule, reps = 1000L, seed = 1L) {
     mean_move = move[["mean"]], sd_move = move[["sd"]], p95_move = move[["p95"]],
     n_empty_flip = sum(is.na(rates["flip", ])),
     n_empty_move = sum(is.na(rates["move", ])),
+    base_band = base_band,
+    band_shares = if (anyNA(bands)) NA else c(table(bands)) / reps,
+    mean_move_same_width = if (any(same)) mean(rates["move", same], na.rm = TRUE) else NA_real_,
+    n_same_width = sum(same),
+    base_at_cut = if (is.null(cuts)) NA_integer_ else sum(downloads %in% cuts),
+    base_tied_at_cut = if (is.null(cuts)) NA_integer_ else {
+      on <- vapply(unique(cuts), function(cut) sum(downloads == cut), integer(1))
+      sum(on[on >= 2])
+    },
     reps = reps
   )
 }
@@ -121,7 +158,8 @@ auditStability <- function(downloads, rule, reps = 1000L, seed = 1L) {
 #'
 #' @param lower,upper the percentiles, as proportions, `0 < lower < upper < 1`
 #' @returns a function of a numeric count vector returning 0, 1 or `NA` per
-#'   count
+#'   count, with attributes `band` (e.g. `"20/80"`) and `cuts`, which
+#'   [auditStability()] reads
 #' @noRd
 bandRule <- function(lower, upper) {
   if (!is.numeric(lower) || !is.numeric(upper) || length(lower) != 1 ||
@@ -129,9 +167,11 @@ bandRule <- function(lower, upper) {
     stop("lower and upper must be single proportions with ",
          "0 < lower < upper < 1, e.g. 0.2 and 0.8.", call. = FALSE)
   }
+  band <- sprintf("%g/%g", 100 * lower, 100 * upper)
   function(x) {
     q <- stats::quantile(x, c(lower, upper), names = FALSE, type = 7)
-    ifelse(x <= q[1], 0L, ifelse(x >= q[2], 1L, NA_integer_))
+    out <- ifelse(x <= q[1], 0L, ifelse(x >= q[2], 1L, NA_integer_))
+    structure(out, band = band, cuts = q)
   }
 }
 

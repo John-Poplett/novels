@@ -89,7 +89,9 @@ test_that("auditStability counts the resamples a rule leaves unlabelled", {
 test_that("bandRule labels the cuts themselves and leaves the middle unlabelled", {
   rule <- bandRule(0.2, 0.8)
   x <- c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)  # type 7: cuts at 3 and 9
-  expect_equal(rule(x), c(0, 0, 0, NA, NA, NA, NA, NA, 1, 1, 1))
+  expect_equal(as.vector(rule(x)), c(0, 0, 0, NA, NA, NA, NA, NA, 1, 1, 1))
+  expect_equal(attr(rule(x), "band"), "20/80")
+  expect_equal(attr(rule(x), "cuts"), c(3, 9))
   tied <- c(1, 2, 2, 2, 2, 3, 4, 5, 6, 7, 8)  # lower cut 2, tied four ways
   expect_equal(rule(tied)[1:5], rep(0L, 5))
   expect_true(is.na(rule(tied)[6]))
@@ -121,4 +123,50 @@ test_that("referenceMoveRate rejects a malformed size", {
   expect_error(referenceMoveRate(1, 0.2, 0.8), "whole number")
   expect_error(referenceMoveRate(10.5, 0.2, 0.8), "whole number")
   expect_error(referenceMoveRate(c(10, 20), 0.2, 0.8), "whole number")
+})
+
+test_that("auditStability reports band widths and the same-width move rate", {
+  # Regression for review/006 G2: with a rule that widens, the move rate
+  # mixed the cuts' wobble with the width's; the same-width rate separates
+  # them, and the shares say how often each width was chosen.
+  same <- auditStability(counts, bandRule(0.2, 0.8), reps = 50L, seed = 7L)
+  expect_equal(same$base_band, "20/80")
+  expect_equal(same$band_shares, c("20/80" = 1))
+  expect_equal(same$n_same_width, 50)
+  expect_equal(same$mean_move_same_width, same$mean_move)
+  calls <- 0
+  widening <- function(x) {
+    calls <<- calls + 1
+    rule <- if (calls == 1 || calls %% 4 != 0) bandRule(0.2, 0.8) else bandRule(0.1, 0.9)
+    rule(x)
+  }
+  mixed <- auditStability(counts, widening, reps = 40L, seed = 7L)
+  expect_equal(mixed$band_shares, c("10/90" = 0.25, "20/80" = 0.75))
+  expect_equal(mixed$n_same_width, 30)
+  expect_lt(mixed$mean_move_same_width, mixed$mean_move)
+})
+
+test_that("auditStability leaves width and cut outputs NA for a plain rule", {
+  plain <- auditStability(counts, medianRule, reps = 20L, seed = 7L)
+  expect_true(is.na(plain$base_band))
+  expect_true(is.na(plain$band_shares))
+  expect_true(is.na(plain$mean_move_same_width))
+  expect_true(is.na(plain$base_at_cut))
+  expect_true(is.na(plain$base_tied_at_cut))
+})
+
+test_that("auditStability counts the books sitting exactly on a cut", {
+  # review/006 G5: these are the books whose label depends on the cuts
+  # being inclusive.
+  tied <- c(1, 2, 2, 2, 2, 3, 4, 5, 6, 7, 8)   # 20/80 cuts at 2 and 6
+  got <- auditStability(tied, bandRule(0.2, 0.8), reps = 20L, seed = 7L)
+  expect_equal(got$base_at_cut, 5)
+  expect_equal(got$base_tied_at_cut, 4)              # the 2s; the 6 is alone
+  # Untied, a cut falls between two counts unless (n - 1) * p is whole:
+  # then type 7 puts it on a count, and that one book is on the cut.
+  between <- auditStability(counts, bandRule(0.2, 0.8), reps = 20L)
+  expect_equal(between$base_at_cut, 0)               # n = 20: 3.8 and 15.2
+  on <- auditStability(c(1.5, counts), bandRule(0.2, 0.8), reps = 20L)
+  expect_equal(on$base_at_cut, 2)                    # n = 21: 4 and 16
+  expect_equal(on$base_tied_at_cut, 0)               # one book each: no tie
 })
