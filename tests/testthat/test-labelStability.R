@@ -74,6 +74,10 @@ test_that("auditStability counts the resamples a rule leaves unlabelled", {
   got <- auditStability(counts, collapsing, reps = 50L, seed = 7L)
   expect_equal(got$n_empty_flip, 45)
   expect_equal(got$n_empty_move, 0)
+  # Regression: the empty resamples' move rate of 1 entered mean_move.
+  labelled <- auditStability(counts, quartileRule, reps = 50L, seed = 7L)
+  expect_lt(got$mean_move, 0.5)
+  expect_lt(abs(got$mean_move - labelled$mean_move), 0.25)
   calls <- 0
   never <- function(x) {
     calls <<- calls + 1
@@ -82,6 +86,7 @@ test_that("auditStability counts the resamples a rule leaves unlabelled", {
   none <- auditStability(counts, never, reps = 20L, seed = 7L)
   expect_equal(none$n_empty_flip, 20)
   expect_true(is.nan(none$mean_flip))
+  expect_true(is.nan(none$mean_move))
   healthy <- auditStability(counts, quartileRule, reps = 50L, seed = 7L)
   expect_equal(healthy$n_empty_flip, 0)
 })

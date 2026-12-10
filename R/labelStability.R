@@ -70,10 +70,12 @@ labelMoveRate <- function(base, resampled) {
 #'   rate (`*_flip`) and of the move rate (`*_move`); `n_empty_flip` and
 #'   `n_empty_move`, the resamples whose denominator was empty (for the swap
 #'   rate, a resample labelling no book that the full set labels); and
-#'   `reps`. **The mean, SD and 95th percentile are over the non-empty
-#'   resamples only**, so a caller must read the counts first: a rule that
-#'   collapses on most resamples would otherwise report a swap rate of 0
-#'   (review/006, F3 and G3).
+#'   `reps`. **The mean, SD and 95th percentile of both rates are over the
+#'   resamples non-empty for the swap rate only** (the amendment of
+#'   2026-12-09, point 4), so a caller must read `n_empty_flip` first: a
+#'   rule that collapses on most resamples would otherwise report a swap
+#'   rate of 0 (review/006, F3 and G3), and its empty resamples, each a
+#'   move rate of 1, would swamp the move rate.
 #'
 #'   When the rule reports its band width, also: `base_band`, the width
 #'   chosen on the full set; `band_shares`, the share of resamples choosing
@@ -119,6 +121,11 @@ auditStability <- function(downloads, rule, reps = 1000L, seed = 1L) {
   })
   rates <- rbind(flip = vapply(draws, `[[`, numeric(1), "flip"),
                  move = vapply(draws, `[[`, numeric(1), "move"))
+  n_empty_move <- sum(is.na(rates["move", ]))
+  # An empty resample labels no book the full set labels, so every labelled
+  # book "moves" and its move rate is 1. The amendment of 2026-12-09
+  # (point 4) summarises over the non-empty resamples only.
+  rates["move", is.na(rates["flip", ])] <- NA_real_
   bands <- vapply(draws, `[[`, character(1), "band")
   base_band <- bandOf(base)
   same <- !is.na(bands) & !is.na(base_band) & bands == base_band
@@ -135,7 +142,7 @@ auditStability <- function(downloads, rule, reps = 1000L, seed = 1L) {
     mean_flip = flip[["mean"]], sd_flip = flip[["sd"]], p95_flip = flip[["p95"]],
     mean_move = move[["mean"]], sd_move = move[["sd"]], p95_move = move[["p95"]],
     n_empty_flip = sum(is.na(rates["flip", ])),
-    n_empty_move = sum(is.na(rates["move", ])),
+    n_empty_move = n_empty_move,
     base_band = base_band,
     band_shares = if (anyNA(bands)) NA else c(table(bands)) / reps,
     mean_move_same_width = if (any(same)) mean(rates["move", same], na.rm = TRUE) else NA_real_,
