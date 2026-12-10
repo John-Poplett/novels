@@ -513,12 +513,15 @@ not hypotheses and are not corrected.
      - the number of books on a cut, and on tied cuts (point 7).
 
      The audit is `auditStability()` in `R/labelStability.R` at
-     commit `b55eef9`, 1,000 resamples, seed 1, with a rule that reports
-     its band width and cuts as `bandRule()` does. The wave's label rule,
-     which re-derives steps 3, 4, 5 and 7 against the filed `s(m)`, is
-     not yet written. Without those two attributes,
+     commit `3def8e8`, 1,000 resamples, seed 1, run on the wave's label
+     rule, `waveLabelRule()` in `R/waveLabelRule.R` at the same commit,
+     with the filed `s(m)`. That rule re-derives steps 3, 4, 5 and 7 and
+     reports its band width and cuts as `bandRule()` does; without them,
      `auditStability()` cannot report the width shares, the same-width
-     rate or the books on a cut. The bootstrap resamples
+     rate or the books on a cut. (Corrected on the day of filing, before
+     any use: the commit first pinned, `b55eef9`, still averaged the move
+     rate over empty resamples, against point 4, and the rule was not yet
+     written.) The bootstrap resamples
      books, as section 9 registered, not authors as section 7's inference
      does. Books by one author have correlated counts, so these rates
      understate the variation an author-level resample would show. They
